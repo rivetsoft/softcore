@@ -222,7 +222,7 @@ fn main() {
     if let Some(mark) = &session_mark {
         let display = if state.x11.is_some() { " DISPLAY" } else { "" };
         state.spawn(&format!(
-            "dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE SOFTCORE_SOCKET{display}; systemctl --user is-active -q softcore-session.target || {{ systemctl --user start softcore-session.target && : > '{}'; }}",
+            "dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE SOFTCORE_SOCKET{display} ${{QT_QPA_PLATFORMTHEME:+QT_QPA_PLATFORMTHEME}}; systemctl --user is-active -q softcore-session.target || {{ systemctl --user start softcore-session.target && : > '{}'; }}",
             mark.display()
         ));
     }
@@ -268,7 +268,11 @@ fn main() {
         let _ = std::fs::remove_file(&mark);
         let _ = std::process::Command::new("sh")
             .arg("-c")
-            .arg("systemctl --user stop softcore-session.target; systemctl --user unset-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE SOFTCORE_SOCKET DISPLAY")
+            .arg(format!(
+                "systemctl --user stop softcore-session.target; systemctl --user unset-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE SOFTCORE_SOCKET DISPLAY{}",
+                // Qt's platform theme too, when it was this session's and not from before it.
+                if std::env::var_os("QT_QPA_PLATFORMTHEME").is_none() { " QT_QPA_PLATFORMTHEME" } else { "" }
+            ))
             .spawn();
     }
     if let Err(e) = ran {
