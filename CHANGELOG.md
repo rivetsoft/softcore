@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Qt apps in Rivet's colors.** While Rivet Shell keeps a color scheme for Qt apps (it needs
+  qt6ct), the apps Softcore starts, and the ones D-Bus and systemd start, are told to use it.
+  A platform theme you set yourself, before Softcore or with `env.QT_QPA_PLATFORMTHEME=`, wins.
 - **A login screen host.** `softcore --greeter COMMAND` shows one program, such as Rivet
   Greeter, and stops when it ends, so greetd can run its login screen under Softcore in place
   of cage. No session, portal or X11 programs start around it.

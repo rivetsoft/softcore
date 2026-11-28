@@ -857,6 +857,14 @@ impl State {
                 c.env("PATH", joined);
             }
         }
+        // Qt apps in the desktop's colors, while Rivet Shell keeps a color scheme for them
+        // (looked at on each start, so turning it on or off counts from the next app). A
+        // platform theme named before Softcore started, or in its `env.` settings, wins.
+        if std::env::var_os("QT_QPA_PLATFORMTHEME").is_none()
+            && let Some(theme) = rivet_look::qt::session_theme()
+        {
+            c.env("QT_QPA_PLATFORMTHEME", theme);
+        }
         for (k, v) in &self.config.env {
             c.env(k, v);
         }
