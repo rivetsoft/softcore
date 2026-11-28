@@ -2712,13 +2712,14 @@ dependencies = [
 [[package]]
 name = "rivet-kit"
 version = "0.1.0"
-source = "git+https://github.com/rivetsoft/apps.git?rev=bc584f2c0c933e41ef2902355fe7d3a35959fe77#bc584f2c0c933e41ef2902355fe7d3a35959fe77"
+source = "git+https://github.com/rivetsoft/apps.git?rev=9a4f70b2b97c8421db37b91e9ee2dc08bc8bbd03#9a4f70b2b97c8421db37b91e9ee2dc08bc8bbd03"
 dependencies = [
  "eframe",
  "fast_image_resize",
  "image",
  "libc",
  "raw-window-handle",
+ "rivet-mem",
  "wayland-backend",
  "wayland-client",
 ]
@@ -2726,21 +2727,31 @@ dependencies = [
 [[package]]
 name = "rivet-look"
 version = "0.1.0"
-source = "git+https://github.com/rivetsoft/apps.git?rev=bc584f2c0c933e41ef2902355fe7d3a35959fe77#bc584f2c0c933e41ef2902355fe7d3a35959fe77"
+source = "git+https://github.com/rivetsoft/apps.git?rev=9a4f70b2b97c8421db37b91e9ee2dc08bc8bbd03#9a4f70b2b97c8421db37b91e9ee2dc08bc8bbd03"
 dependencies = [
  "eframe",
  "image",
  "resvg",
+ "rivet-mem",
  "rivet-xdg",
  "skrifa",
 ]
 
 [[package]]
-name = "rivet-xdg"
+name = "rivet-mem"
 version = "0.1.0"
-source = "git+https://github.com/rivetsoft/apps.git?rev=bc584f2c0c933e41ef2902355fe7d3a35959fe77#bc584f2c0c933e41ef2902355fe7d3a35959fe77"
+source = "git+https://github.com/rivetsoft/apps.git?rev=9a4f70b2b97c8421db37b91e9ee2dc08bc8bbd03#9a4f70b2b97c8421db37b91e9ee2dc08bc8bbd03"
 dependencies = [
  "libc",
+]
+
+[[package]]
+name = "rivet-xdg"
+version = "0.1.0"
+source = "git+https://github.com/rivetsoft/apps.git?rev=9a4f70b2b97c8421db37b91e9ee2dc08bc8bbd03#9a4f70b2b97c8421db37b91e9ee2dc08bc8bbd03"
+dependencies = [
+ "libc",
+ "zbus",
 ]
 
 [[package]]
