@@ -149,6 +149,7 @@ Mod+Shift+Slash shows every binding, and Mod+Shift+E leaves.
 - [Softcore on the website](https://rivetsoft.github.io/softcore/), and its
   [docs](https://rivetsoft.github.io/docs/softcore/)
 - [Rivet Shell and the Rivet apps](https://github.com/rivetsoft/apps)
+- [Contributing](CONTRIBUTING.md): how to send a change, and the rules it follows
 
 ## License
 
