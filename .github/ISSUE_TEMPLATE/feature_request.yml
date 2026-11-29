@@ -1,0 +1,49 @@
+# The site's Request a Feature links open this form, with the title filled in.
+name: Feature request
+description: Ask for something Softcore doesn't do yet.
+labels: ["feature"]
+body:
+  - type: markdown
+    attributes:
+      value: Say what you want to do and why it matters to you. Search the open issues first, and if someone has asked already, add your reasons there.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Part of Softcore
+      options:
+        - Scrolling and columns
+        - Workspaces and displays
+        - Tabs, floating windows and scratchpads
+        - The overview
+        - Key bindings and chords
+        - Window rules
+        - Screen sharing and screenshots
+        - Looks and animations
+        - Touchpad gestures
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: want
+    attributes:
+      label: What do you want to do?
+      description: Describe the result you're after, in your own words.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why does it matter to you?
+      description: What it would save you, or what you can't do without it.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+      description: Optional. Another app, a workaround, or not at all.
+  - type: textarea
+    id: pictures
+    attributes:
+      label: Screenshots or mockups
+      description: Optional. Drag pictures or sketches in here.
