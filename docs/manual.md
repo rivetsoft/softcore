@@ -10,9 +10,8 @@ always last. When a display is unplugged its workspaces move to another display,
 to it when it returns. With no display left they wait for the next one.
 
 Softcore is early. It runs on displays of its own, in a window of another desktop and with no
-screen at all. On real hardware it has been its author's everyday desktop since the start:
-started from a TTY and from a login screen, with real keyboards and mice, and screen sharing
-to real apps through xdg-desktop-portal. The other two are checked by the tests and by hand.
+screen at all. On real hardware it has been started from a TTY and from a login screen, and
+used with real keyboards and mice and screen sharing to real apps through xdg-desktop-portal. The other two are checked by the tests and by hand.
 What hasn't been checked yet is under *What isn't built yet*.
 
 ## Build and run

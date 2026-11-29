@@ -41,8 +41,7 @@
 
 ## 0.1.0
 
-The first release, an early one: Softcore has run on its author's computer and nowhere else
-yet, so keep another session to log in to.
+The first release, an early pre-release.
 
 - **Softcore, a scrolling Wayland compositor for the Rivet desktop.** Windows sit in columns
   on a strip that runs off both sides of the screen, and you scroll through them. Opening a
