@@ -149,7 +149,7 @@ pub struct State {
     pub shaders: Option<Shaders>,
     pub redraw: bool,
     /// A picture to take once the next frame is drawn.
-    pub screenshot: Option<crate::shot::Wanted>,
+    pub screenshots: crate::shot::Wants,
     pub shots: crate::shot::Shots,
     /// Choosing what to take a picture of.
     pub shooter: Option<crate::shot::Shooter>,
@@ -307,7 +307,7 @@ impl State {
             ui: Ui::new(),
             shaders: None,
             redraw: true,
-            screenshot: None,
+            screenshots: Default::default(),
             shots: Default::default(),
             shooter: None,
             ipc,
@@ -1007,14 +1007,14 @@ impl State {
             }
             Action::ScreenshotScreen(file) => {
                 if let Some(o) = self.active_output().map(|o| o.name()) {
-                    self.screenshot = Some(crate::shot::Wanted { what: crate::shot::What::Screen(o), file: file.map(PathBuf::from), pointer: false, save: true, edit: false, reply: None, color: false });
+                    self.screenshots.ask(crate::shot::Wanted { what: crate::shot::What::Screen(o), file: file.map(PathBuf::from), pointer: false, save: true, edit: false, reply: None, color: false });
                 }
                 self.queue_redraw();
                 return;
             }
             Action::ScreenshotWindow(file) => {
                 if let Some(id) = self.layout.active_window() {
-                    self.screenshot = Some(crate::shot::Wanted { what: crate::shot::What::Window(id), file: file.map(PathBuf::from), pointer: false, save: true, edit: false, reply: None, color: false });
+                    self.screenshots.ask(crate::shot::Wanted { what: crate::shot::What::Window(id), file: file.map(PathBuf::from), pointer: false, save: true, edit: false, reply: None, color: false });
                 }
                 self.queue_redraw();
                 return;

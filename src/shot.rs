@@ -78,6 +78,22 @@ pub struct Wanted {
     pub color: bool,
 }
 
+/// The pictures asked for, all taken once the next frame has been drawn, in the order they were
+/// asked for. Two asked for before one frame each get their picture and their answer.
+#[derive(Default)]
+pub struct Wants(Vec<Wanted>);
+
+impl Wants {
+    pub fn ask(&mut self, wanted: Wanted) {
+        self.0.push(wanted);
+    }
+
+    /// Every picture waiting, oldest first, leaving none.
+    pub fn take(&mut self) -> Vec<Wanted> {
+        std::mem::take(&mut self.0)
+    }
+}
+
 /// What the note at the foot of the screen says.
 #[derive(Clone, Debug, PartialEq)]
 pub struct View {
@@ -180,7 +196,7 @@ pub fn take_for(state: &mut State, file: PathBuf, mut stream: UnixStream) {
         let _ = writeln!(stream, "{}", json!({"error": "there is no display"}));
         return;
     };
-    state.screenshot = Some(Wanted { what: What::Screen(output), file: Some(file), pointer: false, save: true, edit: false, reply: Some(stream), color: false });
+    state.screenshots.ask(Wanted { what: What::Screen(output), file: Some(file), pointer: false, save: true, edit: false, reply: Some(stream), color: false });
     state.queue_redraw();
 }
 
@@ -211,7 +227,7 @@ fn finish(state: &mut State, what: Option<What>, save: bool, edit: bool) {
         Some(r) => What::Area(sh.output, r),
         None => What::Screen(sh.output),
     });
-    state.screenshot = Some(match sh.asker {
+    state.screenshots.ask(match sh.asker {
         Some(a) => {
             let _ = a.stream.set_nonblocking(false);
             Wanted { what, color: a.file.is_none(), file: a.file, pointer: sh.pointer, save: true, edit: false, reply: Some(a.stream) }
@@ -609,5 +625,17 @@ mod tests {
         let c = crop(&shot, Rectangle::new((3, 2).into(), (5, 5).into())).unwrap();
         assert_eq!((c.w, c.h, c.rgba[0]), (1, 1, 11));
         assert!(crop(&shot, Rectangle::new((4, 0).into(), (2, 2).into())).is_none());
+    }
+
+    #[test]
+    fn two_pictures_asked_for_before_one_frame_are_both_taken() {
+        let want = |f: &str| Wanted { what: What::Screen("HEADLESS-1".into()), file: Some(f.into()), pointer: false, save: true, edit: false, reply: None, color: false };
+        let mut wants = Wants::default();
+        wants.ask(want("/tmp/a.png"));
+        wants.ask(want("/tmp/b.png"));
+        // The frame is drawn: both are there, in the order they were asked for, and none is left.
+        let taken: Vec<_> = wants.take().into_iter().filter_map(|w| w.file).collect();
+        assert_eq!(taken, [PathBuf::from("/tmp/a.png"), PathBuf::from("/tmp/b.png")]);
+        assert!(wants.take().is_empty());
     }
 }
