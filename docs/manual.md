@@ -392,6 +392,34 @@ stay as they are and can be used.
 `softcore msg overview-state` says whether it is open, and the event stream says
 `OverviewOpenedOrClosed` when that changes, both as niri does.
 
+## The window switcher
+
+Super+Tab (`switch-windows`) draws the windows on the workspace in view, most recently
+focused first, and the selection starts on the previous one. Tap Tab again to move along.
+Releasing Super switches to the window the selection landed on. Super+Shift+Tab
+(`switch-windows-previous`) goes the other way. Escape leaves the focus where it was, and
+so does a click outside the row. A click on a window switches to it.
+
+Ctrl+Tab (`switch-app-windows`) and Ctrl+Shift+Tab (`switch-app-windows-previous`) do the
+same for the windows of the app in front, on this workspace. When that app has one window,
+nothing is drawn and the app gets the key, so a browser still changes its own tabs.
+
+These are Super and Ctrl, not Mod. In a window of another desktop, Super+Tab stays with
+that desktop: Softcore does not ask for the desktop's bindings unless `mod=super`. A window
+given every key (Mod+Shift+Escape, `toggle-keyboard-shortcuts-inhibit`) keeps Super+Tab and
+Ctrl+Tab, the same as every other binding.
+
+To use different keys, replace the defaults:
+
+```
+bind.Super+Tab=
+bind.Alt+Tab=switch-windows
+bind.Alt+Shift+Tab=switch-windows-previous
+```
+
+An empty binding takes a default away. `softcore msg switcher` says whether it is open, and
+which window is selected.
+
 ## Displays
 
 One line a display, by the name `softcore msg outputs` gives it:
@@ -786,6 +814,7 @@ softcore --headless --size 1600x900 --spawn rivet-terminal &
 softcore --headless --size 1280x800,1024x768 &  # two displays side by side, for moves between them
 softcore msg screenshot /tmp/softcore.png     # with SOFTCORE_SOCKET from its first lines
 wtype -M alt -k Return -m alt                 # keys, with WAYLAND_DISPLAY from its first lines
+wtype -M logo -k Tab -s 500 -m logo           # Super+Tab, held, then released
 wlrctl pointer click left                     # and the pointer
 ```
 

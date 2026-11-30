@@ -603,6 +603,23 @@ fn spot_elements(state: &mut State, output: &str, scale: Scale<f64>, out: &mut V
     state.drag = Some(d);
 }
 
+/// The window switcher, over a dimmed display, on the display that has the focus.
+fn switcher_elements(state: &mut State, renderer: &mut GlesRenderer, output: &Output, scale: Scale<f64>, screen: (i32, i32), out: &mut Vec<Elem>) {
+    if state.switcher.is_none() || state.active_output() != Some(output) {
+        return;
+    }
+    if let Some((buffer, (w, h))) = state.ui.switcher_buffer(&state.config, screen, state.switcher.as_mut().unwrap()) {
+        let loc = Point::<i32, Logical>::from(((screen.0 - w) / 2, (screen.1 - h) / 2)).to_f64().to_physical(scale);
+        if let Ok(e) = MemoryRenderBufferRenderElement::from_buffer(renderer, loc, &buffer, None, None, None, Kind::Unspecified) {
+            out.push(Elem::Memory(e));
+        }
+    }
+    let Some(id) = state.switcher.as_ref().map(|s| s.dim.clone()) else { return };
+    let a = 140.0 / 255.0;
+    let geo: Rectangle<i32, Physical> = Rectangle::<i32, Logical>::new((0, 0).into(), (screen.0, screen.1).into()).to_physical_precise_round(scale);
+    out.push(Elem::Solid(smithay::backend::renderer::element::solid::SolidColorRenderElement::new(id, geo, smithay::backend::renderer::utils::CommitCounter::default(), [0.0, 0.0, 0.0, a], Kind::Unspecified)));
+}
+
 /// Everything on a display, top first, and the colour behind it all.
 pub fn elements(state: &mut State, renderer: &mut GlesRenderer, output: &Output, cursor: bool, panels: bool) -> (Vec<Elem>, [f32; 4]) {
     let scale = Scale::from(output.current_scale().fractional_scale());
@@ -624,6 +641,7 @@ pub fn elements(state: &mut State, renderer: &mut GlesRenderer, output: &Output,
 
     let size = State::output_size(output);
     if panels {
+        switcher_elements(state, renderer, output, scale, (size.w, size.h), &mut out);
         crate::shot::elements(state, renderer, output, scale, &mut out);
     }
     if panels

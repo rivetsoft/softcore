@@ -154,6 +154,7 @@ pub fn after_draw(state: &mut State, renderer: &mut GlesRenderer) {
     }
     crate::cast::after_draw(state, renderer);
     crate::picker::after_draw(state, renderer);
+    crate::switcher::after_draw(state, renderer);
 }
 
 /// What a capturing program's source is.
