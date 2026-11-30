@@ -47,6 +47,10 @@ scratch: if you know niri's actions and `niri msg`, you already know Softcore's.
 The overview draws every workspace of each display at once, at half size. Click a window or
 a workspace to go there; the bindings all go on working while it is open.
 
+Super+Tab switches windows the way Alt+Tab does on other desktops: a row of the windows on
+this workspace, and releasing Super switches to the one you landed on. Ctrl+Tab stays inside
+the app in front.
+
 ![The Softcore overview, with two workspaces drawn at half size over the wallpaper](docs/screenshots/overview.jpg)
 
 ### Push all the right buttons

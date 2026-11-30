@@ -64,12 +64,43 @@ impl State {
         } else if let crate::chord::Outcome::Taken(action) = self.chord_key([mods.ctrl, mods.shift, mods.alt, mods.logo], sym) {
             return Some(action);
         }
-        let found = self.config.binds.iter().find(|b| b.then.is_empty() && (!locked || b.locked) && (!all || b.action == Action::ToggleShortcutsInhibit) && self.bind_matches(b, mods, sym)).map(|b| b.action.clone());
+        let found = self.config.binds.iter().find(|b| b.then.is_empty() && (!locked || b.locked) && (!all || b.action == Action::ToggleShortcutsInhibit) && self.bind_matches(b, mods, sym)).map(|b| (b.mods, b.action.clone()));
+        // The switcher has the keyboard while it is open: Tab moves the selection, Escape
+        // leaves it, and nothing else is typed into the window. A modifier is let through,
+        // so letting it go can switch.
+        if self.switcher.is_some() && !locked && !all {
+            if matches!(found, Some((_, Action::SwitchWindows { .. }))) {
+                let (hold, action) = found.unwrap();
+                self.arm_switcher(hold);
+                return Some(Some(action));
+            }
+            if sym.is_modifier_key() {
+                return None;
+            }
+            match sym {
+                Keysym::Escape => crate::switcher::cancel(self),
+                Keysym::Return | Keysym::KP_Enter => crate::switcher::commit(self),
+                Keysym::Left | Keysym::Up => crate::switcher::step(self, true),
+                Keysym::Right | Keysym::Down => crate::switcher::step(self, false),
+                _ => {}
+            }
+            return Some(None);
+        }
         // Then apps' own shortcuts, which Softcore's bindings always come before.
         if found.is_none() && !locked && !all && crate::app_shortcuts::pressed(self, code, (mods.ctrl, mods.shift, mods.alt, mods.logo), sym) {
             return Some(None);
         }
-        if found.is_none() && self.overview.on && !locked {
+        if let Some((hold, action)) = found {
+            // One window of this app: Ctrl+Tab is the app's, and nothing is drawn.
+            if matches!(action, Action::SwitchWindows { app: true, .. }) && crate::switcher::targets(self, true).len() < 2 {
+                return None;
+            }
+            if matches!(action, Action::SwitchWindows { .. }) {
+                self.arm_switcher(hold);
+            }
+            return Some(Some(action));
+        }
+        if self.overview.on && !locked {
             // The overview has the keyboard: arrows go about it, Return and Escape leave it,
             // and nothing is typed into the window it will leave on.
             if sym.is_modifier_key() {
@@ -89,7 +120,13 @@ impl State {
             }
             return Some(matches!(sym, Keysym::Escape | Keysym::Return | Keysym::KP_Enter).then_some(Action::Overview(Some(false))));
         }
-        found.map(Some)
+        None
+    }
+
+    /// Remember the modifier to let go of, without Shift, which only picks the direction.
+    fn arm_switcher(&mut self, mut hold: crate::config::Mods) {
+        hold.shift = false;
+        self.switcher_hold = Some(hold);
     }
 
     pub fn process_input<I: InputBackend>(&mut self, event: InputEvent<I>, output: Option<&Output>) {
@@ -131,6 +168,8 @@ impl State {
                 if let Some(Some(action)) = action {
                     self.do_action(action);
                 }
+                // Letting go of Super or Ctrl switches, now that the modifier state includes it.
+                crate::switcher::on_mods(self);
             }
             InputEvent::PointerMotion { event, .. } => self.pointer_motion::<I>(event),
             InputEvent::PointerMotionAbsolute { event, .. } => {
@@ -155,6 +194,14 @@ impl State {
                     return;
                 }
                 if !pressed && std::mem::take(&mut self.overview.eat_release) {
+                    return;
+                }
+                if !pressed && std::mem::take(&mut self.switcher_eat) {
+                    return;
+                }
+                if pressed && self.switcher.is_some() && !self.lock.locked {
+                    self.switcher_eat = true;
+                    crate::switcher::clicked(self, self.pointer_pos);
                     return;
                 }
                 if !pressed && std::mem::take(&mut self.bars.eat_release) {
@@ -206,6 +253,11 @@ impl State {
         if self.shooter.is_some() && !self.lock.locked {
             // The pointer is choosing: nothing under it hears of the movement.
             crate::shot::moved(self);
+            self.queue_redraw();
+            return;
+        }
+        if self.switcher.is_some() && !self.lock.locked {
+            crate::switcher::hover(self, pos);
             self.queue_redraw();
             return;
         }
@@ -334,5 +386,13 @@ mod tests {
         assert_eq!(find(false, (false, false, false, true), Keysym::f), Some(Action::MaximizeColumn));
         assert_eq!(find(false, (true, false, false, true), Keysym::_3), Some(Action::MoveToWorkspace { to: crate::config::WorkspaceRef::Index(2), column: true }));
         assert_eq!(find(false, (false, false, false, true), Keysym::bracketleft), Some(Action::ConsumeOrExpel(crate::layout::Dir::Left)));
+        // Super+Tab is Super, not Mod, so a window of another desktop keeps its own switcher
+        // unless that desktop was asked for its bindings. Ctrl+Tab does not need Super.
+        assert_eq!(find(false, (false, false, false, true), Keysym::Tab), Some(Action::SwitchWindows { back: false, app: false }));
+        assert_eq!(find(false, (false, true, false, true), Keysym::Tab), Some(Action::SwitchWindows { back: true, app: false }));
+        assert_eq!(find(false, (true, false, false, false), Keysym::Tab), Some(Action::SwitchWindows { back: false, app: true }));
+        assert_eq!(find(false, (true, true, false, false), Keysym::Tab), Some(Action::SwitchWindows { back: true, app: true }));
+        assert_eq!(find(true, (false, false, true, false), Keysym::Tab), None);
+        assert_eq!(find(true, (false, false, false, true), Keysym::Tab), Some(Action::SwitchWindows { back: false, app: false }));
     }
 }

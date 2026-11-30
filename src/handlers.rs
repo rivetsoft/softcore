@@ -493,9 +493,15 @@ impl smithay::wayland::virtual_keyboard::VirtualKeyboardHandler for State {
                 }
             }
             // And the settings' layout again when it has gone.
-            InputEvent::DeviceRemoved { .. } => self.restore_keymap(),
+            InputEvent::DeviceRemoved { .. } => {
+                self.restore_keymap();
+                crate::switcher::on_mods(self);
+            }
             InputEvent::Special(Special::Modifiers { mods_depressed, mods_latched, mods_locked, group, .. }) => {
                 keyboard.with_xkb_state(self, |mut context| context.set_modifier_mask(mods_depressed, mods_latched, mods_locked, group));
+                // A virtual keyboard (a check, a remote desktop) lets go of Super this way,
+                // without a key of its own.
+                crate::switcher::on_mods(self);
             }
             event @ InputEvent::Keyboard { .. } => self.process_input(event, None),
             _ => {}
@@ -518,6 +524,7 @@ impl SessionLockHandler for State {
     fn lock(&mut self, confirmation: SessionLocker) {
         // From here on nothing but lock surfaces is drawn, so the lock holds at once.
         self.lock.locked = true;
+        crate::switcher::cancel(self);
         self.lock.surfaces.clear();
         confirmation.lock();
         self.queue_redraw();
