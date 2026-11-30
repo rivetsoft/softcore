@@ -143,10 +143,10 @@ pub fn read_back<R>(state: &mut State, renderer: &mut GlesRenderer, source: &Sou
     Some(read(pixels, size.w, size.h))
 }
 
-/// After each frame is drawn: the screenshot asked for, the frames capturing programs wait
+/// After each frame is drawn: the screenshots asked for, the frames capturing programs wait
 /// for, and the next frame of every screen being shared.
 pub fn after_draw(state: &mut State, renderer: &mut GlesRenderer) {
-    if let Some(wanted) = state.screenshot.take() {
+    for wanted in state.screenshots.take() {
         crate::shot::take(state, renderer, wanted);
     }
     for (source, cursor, frame) in std::mem::take(&mut state.captures.waiting) {
