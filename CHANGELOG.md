@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A window switcher.** Super+Tab moves through the windows on this workspace, and releasing Super switches to the one you landed on. Super+Shift+Tab goes the other way. Ctrl+Tab does the same for the windows of the app in front, and does nothing when that app has one window. Each picture is a preview of the window.
 - **Qt apps in Rivet's colors.** While Rivet Shell keeps a color scheme for Qt apps (it needs
   qt6ct), the apps Softcore starts, and the ones D-Bus and systemd start, are told to use it.
   A platform theme you set yourself, before Softcore or with `env.QT_QPA_PLATFORMTHEME=`, wins.

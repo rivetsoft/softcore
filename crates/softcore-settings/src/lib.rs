@@ -188,6 +188,10 @@ pub enum Action {
     /// A picture of the focused window, at once.
     ScreenshotWindow(Option<String>),
     ChangeVt(i32),
+    /// The window switcher. `back` goes the other way. `app` is only the windows of the
+    /// focused app, on this workspace. Releasing the binding's modifier (not Shift) switches
+    /// to the window the selection landed on.
+    SwitchWindows { back: bool, app: bool },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -274,6 +278,10 @@ impl Action {
             },
             "screenshot-screen" => Action::ScreenshotScreen((!rest.is_empty()).then(|| rest.to_string())),
             "screenshot-window" => Action::ScreenshotWindow((!rest.is_empty()).then(|| rest.to_string())),
+            "switch-windows" => Action::SwitchWindows { back: false, app: false },
+            "switch-windows-previous" => Action::SwitchWindows { back: true, app: false },
+            "switch-app-windows" => Action::SwitchWindows { back: false, app: true },
+            "switch-app-windows-previous" => Action::SwitchWindows { back: true, app: true },
             _ => return Err(format!("no action called {name}")),
         })
     }
@@ -336,6 +344,10 @@ impl Action {
             Action::ScreenshotScreen(_) => "Take a picture of the screen".into(),
             Action::ScreenshotWindow(_) => "Take a picture of the window".into(),
             Action::ChangeVt(n) => format!("TTY {n}"),
+            Action::SwitchWindows { app: false, back: false } => "Next window on this workspace".into(),
+            Action::SwitchWindows { app: false, back: true } => "Previous window on this workspace".into(),
+            Action::SwitchWindows { app: true, back: false } => "Next window of this app".into(),
+            Action::SwitchWindows { app: true, back: true } => "Previous window of this app".into(),
         }
     }
 }
@@ -576,6 +588,10 @@ Mod+V toggle-window-floating
 Mod+Shift+V switch-focus-between-floating-and-tiling
 Mod+grave toggle-scratchpad
 Mod+O toggle-overview
+Super+Tab switch-windows
+Super+Shift+Tab switch-windows-previous
+Ctrl+Tab switch-app-windows
+Ctrl+Shift+Tab switch-app-windows-previous
 Mod+Shift+grave move-window-to-scratchpad
 Mod+Page_Down focus-workspace-down
 Mod+Page_Up focus-workspace-up
@@ -648,6 +664,11 @@ mod tests {
         assert_eq!((c.layout.gaps, c.layout.gaps_out, c.layout.border), (12, 12, 3));
         assert_eq!(c.accent, [0x35, 0x84, 0xe4]);
         assert!(c.binds.len() > 50 && c.errors.is_empty());
+        let tab = |keys: &str| c.binds.iter().find(|b| b.shown == keys).map(|b| b.action.clone());
+        assert_eq!(tab("Super+Tab"), Some(Action::SwitchWindows { back: false, app: false }));
+        assert_eq!(tab("Super+Shift+Tab"), Some(Action::SwitchWindows { back: true, app: false }));
+        assert_eq!(tab("Ctrl+Tab"), Some(Action::SwitchWindows { back: false, app: true }));
+        assert_eq!(tab("Ctrl+Shift+Tab"), Some(Action::SwitchWindows { back: true, app: true }));
     }
 
     #[test]

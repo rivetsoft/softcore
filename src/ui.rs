@@ -49,6 +49,8 @@ pub struct Ui {
     chord: Option<(crate::chord::View, MemoryRenderBuffer, (i32, i32))>,
     /// The note shown while a screenshot is chosen, as last painted.
     shot: Option<(crate::shot::View, MemoryRenderBuffer, (i32, i32))>,
+    /// The window switcher, as last painted, and the generation it was painted for.
+    switcher: Option<(u64, MemoryRenderBuffer, (i32, i32))>,
     /// Counts the times the look changed: a title bar painted in an older one is painted again.
     pub look_count: u64,
 }
@@ -70,7 +72,7 @@ fn rgb(c: Color32) -> [u8; 3] {
 
 impl Ui {
     pub fn new() -> Ui {
-        Ui { ctx: egui::Context::default(), tex: soft::Textures::default(), live: LiveLook::new(), panel: Panel::None, buffer: None, dirty: true, look: None, dark: rivet_look::palette::prefers_dark(), chord: None, shot: None, look_count: 0 }
+        Ui { ctx: egui::Context::default(), tex: soft::Textures::default(), live: LiveLook::new(), panel: Panel::None, buffer: None, dirty: true, look: None, dark: rivet_look::palette::prefers_dark(), chord: None, shot: None, switcher: None, look_count: 0 }
     }
 
     pub fn show(&mut self, panel: Panel) {
@@ -99,6 +101,7 @@ impl Ui {
         self.look_count += 1;
         self.chord = None;
         self.shot = None;
+        self.switcher = None;
         self.look = None;
         self.dirty = true;
     }
@@ -116,6 +119,7 @@ impl Ui {
         self.look_count += 1;
         self.chord = None;
         self.shot = None;
+        self.switcher = None;
         self.look = None;
         self.dirty = true;
         true
@@ -212,6 +216,35 @@ impl Ui {
         let buffer = MemoryRenderBuffer::from_slice(&pixels, Fourcc::Abgr8888, size, 1, Transform::Normal, None);
         self.shot = Some((view.clone(), buffer.clone(), size));
         (buffer, size)
+    }
+
+    pub fn clear_switcher(&mut self) {
+        self.switcher = None;
+    }
+
+    /// The window switcher's size, once it has been painted.
+    pub fn switcher_size(&self) -> Option<(i32, i32)> {
+        self.switcher.as_ref().map(|(_, _, s)| *s)
+    }
+
+    /// The window switcher as a picture, painted again only when what it shows changed.
+    pub fn switcher_buffer(&mut self, c: &Config, screen: (i32, i32), sw: &mut crate::switcher::Switcher) -> Option<(MemoryRenderBuffer, (i32, i32))> {
+        let n = sw.cards.len().max(1) as i32;
+        let per = ((screen.0 - 48) / 228).clamp(1, 5);
+        let cols = n.min(per);
+        let rows = (n + cols - 1) / cols;
+        // Heading, the cards, and the line that says to release the key. Too short and that line is cut off.
+        let size = ((48 + cols * 228).min(screen.0 - 16).max(200), (148 + rows * 188).min(screen.1 - 16).max(140));
+        if let Some((g, b, s)) = &self.switcher
+            && *g == sw.stamp
+            && *s == size
+        {
+            return Some((b.clone(), *s));
+        }
+        let pixels = self.paint_with(c, size, |ui| switcher_panel(ui, sw));
+        let buffer = MemoryRenderBuffer::from_slice(&pixels, Fourcc::Abgr8888, size, 1, Transform::Normal, None);
+        self.switcher = Some((sw.stamp, buffer.clone(), size));
+        Some((buffer, size))
     }
 
     fn paint(&mut self, c: &Config, mod_is_alt: bool, size: (i32, i32), mut picker: Option<&mut crate::picker::Picker>) -> Vec<u8> {
@@ -487,6 +520,61 @@ fn key_rows(c: &Config) -> Vec<(String, String)> {
         rows.push((shown, label));
     }
     rows
+}
+
+/// The window switcher: a card for each window, the chosen one outlined. A letter stands in
+/// until the window's picture is ready.
+fn switcher_panel(ui: &mut egui::Ui, sw: &mut crate::switcher::Switcher) {
+    let heading = if sw.app {
+        sw.cards.first().map(|c| if c.app.is_empty() { "This app".to_string() } else { c.app.clone() }).unwrap_or_else(|| "This app".to_string())
+    } else {
+        "Windows".to_string()
+    };
+    ui.heading(heading);
+    ui.add_space(8.0);
+    let v = ui.visuals().clone();
+    let mut rects = Vec::new();
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(8.0, 8.0);
+        for (i, card) in sw.cards.iter().enumerate() {
+            let chosen = i == sw.selected;
+            let frame = egui::Frame::new()
+                .fill(if chosen { v.selection.bg_fill.gamma_multiply(0.35) } else { v.faint_bg_color })
+                .stroke(if chosen { egui::Stroke::new(2.0, v.selection.bg_fill) } else { v.widgets.noninteractive.bg_stroke })
+                .corner_radius(theme::r_md())
+                .inner_margin(8.0);
+            let shown = frame.show(ui, |ui| {
+                ui.vertical(|ui| {
+                    ui.set_width(crate::switcher::THUMB.0);
+                    let (area, _) = ui.allocate_exact_size(egui::vec2(crate::switcher::THUMB.0, crate::switcher::THUMB.1), egui::Sense::hover());
+                    ui.painter().rect_filled(area, theme::r_sm(), v.extreme_bg_color);
+                    if let Some(t) = &card.thumb {
+                        let size = t.size_vec2();
+                        let k = (area.width() / size.x).min(area.height() / size.y);
+                        let fitted = Rect::from_center_size(area.center(), size * k);
+                        egui::Image::new(egui::load::SizedTexture::new(t.id(), fitted.size())).paint_at(ui, fitted);
+                    } else if let Some(ch) = card.title.chars().next() {
+                        ui.painter().text(area.center(), egui::Align2::CENTER_CENTER, ch.to_uppercase().to_string(), egui::TextStyle::Heading.resolve(ui.style()), v.weak_text_color());
+                    }
+                    ui.add_space(4.0);
+                    ui.add(egui::Label::new(RichText::new(&card.title).strong()).truncate());
+                    if !card.app.is_empty() && card.app != card.title {
+                        ui.add(egui::Label::new(RichText::new(&card.app).weak()).truncate());
+                    }
+                });
+            });
+            rects.push(shown.response.rect);
+        }
+    });
+    sw.rects = rects;
+    ui.add_space(10.0);
+    ui.horizontal(|ui| {
+        key_cap(ui, &sw.release_key);
+        ui.label(if sw.release_key == "Enter" { "Switch" } else { "Release to switch" });
+        ui.add_space(16.0);
+        key_cap(ui, "Esc");
+        ui.label("Stay");
+    });
 }
 
 /// The sharing picker: a card for each display and window, the chosen one outlined.

@@ -173,6 +173,12 @@ pub struct State {
     pub casts: crate::cast::Casts,
     /// The question of what to share, while it is being asked.
     pub picker: Option<crate::picker::Picker>,
+    /// The window switcher, while Super or Ctrl is held.
+    pub switcher: Option<crate::switcher::Switcher>,
+    /// The modifier of the binding that is about to open or move the switcher. Taken when it does.
+    pub switcher_hold: Option<crate::config::Mods>,
+    /// A click that chose a window: its release is not for whatever is under the pointer by then.
+    pub switcher_eat: bool,
     pub output_capture_source_state: smithay::wayland::image_capture_source::OutputCaptureSourceState,
     pub toplevel_capture_source_state: smithay::wayland::image_capture_source::ToplevelCaptureSourceState,
     pub image_copy_capture_state: smithay::wayland::image_copy_capture::ImageCopyCaptureState,
@@ -322,6 +328,9 @@ impl State {
             all_keys: None,
             casts: Default::default(),
             picker: None,
+            switcher: None,
+            switcher_hold: None,
+            switcher_eat: false,
             output_capture_source_state: smithay::wayland::image_capture_source::OutputCaptureSourceState::new::<State>(&dh2),
             toplevel_capture_source_state: smithay::wayland::image_capture_source::ToplevelCaptureSourceState::new::<State>(&dh2),
             image_copy_capture_state: smithay::wayland::image_copy_capture::ImageCopyCaptureState::new::<State>(&dh2),
@@ -559,6 +568,7 @@ impl State {
             self.all_keys = None;
         }
         let win = self.wins.remove(&id)?;
+        crate::switcher::refresh(self);
         self.layout.remove_window(id);
         self.foreign_toplevel_state.remove_toplevel(&win.foreign);
         for o in &self.outputs {
@@ -990,6 +1000,10 @@ impl State {
             }
             Action::Overview(on) => {
                 self.set_overview(on.unwrap_or(!self.overview.on));
+                return;
+            }
+            Action::SwitchWindows { back, app } => {
+                crate::switcher::press(self, back, app);
                 return;
             }
             Action::ShowHotkeyOverlay => self.ui.show(if self.ui.panel == Panel::Keys { Panel::None } else { Panel::Keys }),
