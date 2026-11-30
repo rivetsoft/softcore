@@ -159,6 +159,15 @@ fn request(state: &mut State, args: &[String]) -> Result<Value, String> {
         ["workspaces"] => Ok(workspaces(state)),
         ["windows"] => Ok(windows(state)),
         ["overview-state"] => Ok(json!({"is_open": state.overview.on})),
+        ["switcher"] => {
+            let sw = state.switcher.as_ref();
+            Ok(json!({
+                "open": sw.is_some(),
+                "app": sw.is_some_and(|s| s.app),
+                "selected": sw.and_then(|s| s.cards.get(s.selected).map(|c| c.id)),
+                "ids": sw.map(|s| s.cards.iter().map(|c| c.id).collect::<Vec<_>>()).unwrap_or_default(),
+            }))
+        }
         ["focused-window"] => {
             let id = state.layout.active_window();
             Ok(windows(state).as_array().and_then(|a| a.iter().find(|w| w["id"].as_u64() == id.map(u64::from)).cloned()).unwrap_or(Value::Null))
@@ -334,7 +343,7 @@ pub fn client(args: &[String]) -> i32 {
     let json_out = args.iter().any(|a| a == "-j" || a == "--json");
     let words: Vec<&String> = args.iter().filter(|a| *a != "-j" && *a != "--json").collect();
     if words.is_empty() {
-        eprintln!("softcore msg: say what to ask: outputs, workspaces, windows, focused-window, focused-output, action NAME, screenshot [FILE], casts, cast start output NAME|window ID [--cursor], cast stop ID, pick-cast [--types output,window] [--app NAME], pick-screenshot [--now] FILE, pick-color, inhibit-idle, app-shortcuts APP ID=KEYS..., event-stream, version");
+        eprintln!("softcore msg: say what to ask: outputs, workspaces, windows, focused-window, focused-output, action NAME, screenshot [FILE], switcher, casts, cast start output NAME|window ID [--cursor], cast stop ID, pick-cast [--types output,window] [--app NAME], pick-screenshot [--now] FILE, pick-color, inhibit-idle, app-shortcuts APP ID=KEYS..., event-stream, version");
         return 2;
     }
     let Some(path) = std::env::var_os("SOFTCORE_SOCKET") else {
