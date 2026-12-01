@@ -177,11 +177,12 @@ impl Ui {
         out.textures_delta.clear();
         let v = ctx.global_style().visuals.clone();
         let accent = self.live.accent(&ch);
-        // Retro's ink as the Retro apps have it (dark on light; on dark a light line over a
-        // near-black shadow), with a little of the accent in it.
+        // Retro's ink as the Retro apps have it: their outline (the text color made stronger in
+        // the palette's hue), over a hard shadow with a little of the accent in it.
         let ink = (self.style == Style::Retro).then(|| {
             let mix = rivet_look::palette::mix;
-            let (line, shade) = if v.dark_mode { (mix(v.window_stroke.color, accent, 0.25), mix(Color32::BLACK, accent, 0.12)) } else { (mix(rivet_look::ink::INK, accent, 0.18), mix(rivet_look::ink::INK, accent, 0.18)) };
+            let line = theme::retro_line(&v);
+            let shade = if v.dark_mode { mix(Color32::BLACK, accent, 0.12) } else { mix(rivet_look::ink::INK, accent, 0.18) };
             Ink { line: rgb(line), shade: rgb(shade), radius: c.radius.unwrap_or(theme::r_button() as i32) }
         });
         let look = Look {

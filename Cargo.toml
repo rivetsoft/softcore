@@ -27,9 +27,9 @@ smithay-drm-extras = { git = "https://github.com/Smithay/smithay.git", rev = "a3
 # Rivet's shared crates (github.com/rivetsoft/apps). Anything Softcore draws itself goes
 # through these: colours, radii and fonts from rivet-look, egui painted in memory by rivet-kit.
 # To build against a local checkout instead, see .cargo/config.toml.example.
-rivet-look = { git = "https://github.com/rivetsoft/apps.git", rev = "e7e3bc5faf22a15b4720faf151ec619121584398" }
-rivet-kit = { git = "https://github.com/rivetsoft/apps.git", rev = "e7e3bc5faf22a15b4720faf151ec619121584398" }
-rivet-xdg = { git = "https://github.com/rivetsoft/apps.git", rev = "e7e3bc5faf22a15b4720faf151ec619121584398" }
+rivet-look = { git = "https://github.com/rivetsoft/apps.git", rev = "55eb9fc1ab563097d64c66e8162ffa31303ce845" }
+rivet-kit = { git = "https://github.com/rivetsoft/apps.git", rev = "55eb9fc1ab563097d64c66e8162ffa31303ce845" }
+rivet-xdg = { git = "https://github.com/rivetsoft/apps.git", rev = "55eb9fc1ab563097d64c66e8162ffa31303ce845" }
 eframe = { version = "0.37.0", default-features = false, features = ["default_fonts", "wayland"] }
 
 serde_json = "1"
