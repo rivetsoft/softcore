@@ -104,6 +104,7 @@ and anything it draws itself goes through them:
   the desktop's colours (a new wallpaper, another palette or light for dark in Rivet Shell
   recolours the borders and panels at once: the files are watched); the other
   borders, the colour behind everything and the corner radius come from the same theme.
+  The desktop's Modern or Retro style comes from it too (see Borders).
   Softcore's own panels (the keys, the question before leaving, the note about settings that
   couldn't be read) are egui in that theme.
 - **`rivet-kit`**: those panels are painted in memory by its software renderer, the way Rivet
@@ -455,6 +456,14 @@ border=4
 border_active_to=#00c8ff
 border_angle=135
 ```
+
+When the desktop's style is Retro (the `style=retro` line in `~/.config/rivet/look`, which
+Rivet Shell's settings write), windows are drawn the way the Retro apps draw theirs: a 2 px
+ink outline round the border, a hard shadow 6 px down and to the right in place of the soft
+one, and Retro's 4 px corners unless `radius` names another. The ink takes a little of the
+accent, so it changes with the desktop's colors. The focused window's border is still the
+accent or its gradient, and the other windows' borders are ink unless `border_inactive`
+names a color. `shadows=false` and a rule's `border=off` or `shadow=off` turn these off too.
 
 ## Floating windows
 

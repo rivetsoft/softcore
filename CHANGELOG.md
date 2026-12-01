@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Retro windows.** When the desktop's style is Retro (chosen in Rivet Shell's settings),
+  windows get the Retro apps' ink: an outline round the border, a hard shadow down and to the
+  right, and Retro's small corners. The ink takes a little of the desktop's colors, so it still
+  changes with the wallpaper, and the focused window's border keeps the accent or your gradient.
+  Windows without the focus are outlined in ink. Modern looks as it did.
 - **A window switcher.** Super+Tab moves through the windows on this workspace, and releasing Super switches to the one you landed on. Super+Shift+Tab goes the other way. Ctrl+Tab does the same for the windows of the app in front, and does nothing when that app has one window. Each picture is a preview of the window.
 - **Qt apps in Rivet's colors.** While Rivet Shell keeps a color scheme for Qt apps (it needs
   qt6ct), the apps Softcore starts, and the ones D-Bus and systemd start, are told to use it.
