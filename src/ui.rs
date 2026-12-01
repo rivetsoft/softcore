@@ -6,6 +6,7 @@
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Vec2, ViewportId};
 use rivet_kit::soft;
 use rivet_look::live::{Choice, LiveLook};
+use rivet_look::style::Style;
 use rivet_look::theme;
 use smithay::backend::allocator::Fourcc;
 use smithay::backend::renderer::element::memory::MemoryRenderBuffer;
@@ -33,6 +34,31 @@ pub struct Look {
     pub inactive: [u8; 3],
     pub background: [u8; 3],
     pub radius: i32,
+    /// In the desktop's Retro style, how windows are cut and stuck down; None in Modern.
+    pub ink: Option<Ink>,
+}
+
+/// Retro's ink round a window, as the Retro apps and the website draw it: an outline, a hard
+/// shadow down and right, and the one Retro corner. Both colours take a little of the accent,
+/// so a new wallpaper recolours them with everything else.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ink {
+    pub line: [u8; 3],
+    pub shade: [u8; 3],
+    pub radius: i32,
+}
+
+impl Ink {
+    /// The outline's width and how far the shadow falls, as the Retro apps' windows have them.
+    pub const LINE: i32 = 2;
+    pub const LIFT: i32 = 6;
+}
+
+impl Look {
+    /// The corner of a window's border: Retro's when the desktop is Retro.
+    pub fn window_radius(&self) -> i32 {
+        self.ink.map_or(self.radius, |i| i.radius)
+    }
 }
 
 pub struct Ui {
@@ -45,6 +71,8 @@ pub struct Ui {
     look: Option<Look>,
     /// Whether the desktop asked for dark when last looked.
     dark: bool,
+    /// The desktop's style (Modern or Retro) when last looked.
+    style: Style,
     /// The list of a chord's next keys, as last painted.
     chord: Option<(crate::chord::View, MemoryRenderBuffer, (i32, i32))>,
     /// The note shown while a screenshot is chosen, as last painted.
@@ -72,7 +100,7 @@ fn rgb(c: Color32) -> [u8; 3] {
 
 impl Ui {
     pub fn new() -> Ui {
-        Ui { ctx: egui::Context::default(), tex: soft::Textures::default(), live: LiveLook::new(), panel: Panel::None, buffer: None, dirty: true, look: None, dark: rivet_look::palette::prefers_dark(), chord: None, shot: None, switcher: None, look_count: 0 }
+        Ui { ctx: egui::Context::default(), tex: soft::Textures::default(), live: LiveLook::new(), panel: Panel::None, buffer: None, dirty: true, look: None, dark: rivet_look::palette::prefers_dark(), style: rivet_look::style::desktop(), chord: None, shot: None, switcher: None, look_count: 0 }
     }
 
     pub fn show(&mut self, panel: Panel) {
@@ -107,15 +135,17 @@ impl Ui {
     }
 
     /// Whether the desktop's colours changed on disk (a new wallpaper, a palette chosen in
-    /// Rivet Shell, light for dark). Called when one of the files changes.
+    /// Rivet Shell, light for dark, Modern for Retro). Called when one of the files changes.
     pub fn check_look(&mut self) -> bool {
         let new = LiveLook::new();
         let dark = rivet_look::palette::prefers_dark();
-        if new.palette() == self.live.palette() && dark == self.dark {
+        let style = rivet_look::style::desktop();
+        if new.palette() == self.live.palette() && dark == self.dark && style == self.style {
             return false;
         }
         self.live = new;
         self.dark = dark;
+        self.style = style;
         self.look_count += 1;
         self.chord = None;
         self.shot = None;
@@ -146,11 +176,21 @@ impl Ui {
         self.tex.update(&out.textures_delta);
         out.textures_delta.clear();
         let v = ctx.global_style().visuals.clone();
+        let accent = self.live.accent(&ch);
+        // Retro's ink as the Retro apps have it (dark on light; on dark a light line over a
+        // near-black shadow), with a little of the accent in it.
+        let ink = (self.style == Style::Retro).then(|| {
+            let mix = rivet_look::palette::mix;
+            let (line, shade) = if v.dark_mode { (mix(v.window_stroke.color, accent, 0.25), mix(Color32::BLACK, accent, 0.12)) } else { (mix(rivet_look::ink::INK, accent, 0.18), mix(rivet_look::ink::INK, accent, 0.18)) };
+            Ink { line: rgb(line), shade: rgb(shade), radius: c.radius.unwrap_or(theme::r_button() as i32) }
+        });
         let look = Look {
-            active: c.border_active.unwrap_or(rgb(self.live.accent(&ch))),
-            inactive: c.border_inactive.unwrap_or(rgb(v.widgets.noninteractive.bg_stroke.color)),
+            active: c.border_active.unwrap_or(rgb(accent)),
+            // In Retro, the windows without the focus are outlined in ink.
+            inactive: c.border_inactive.unwrap_or(ink.map_or(rgb(v.widgets.noninteractive.bg_stroke.color), |i| i.line)),
             background: c.background.unwrap_or(rgb(v.extreme_bg_color)),
             radius: c.radius.unwrap_or(theme::r_md() as i32),
+            ink,
         };
         self.look = Some(look);
         look

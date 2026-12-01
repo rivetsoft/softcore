@@ -99,18 +99,49 @@ void main() {
 }
 "#;
 
+/// Retro's hard shadow: a rounded box of solid ink fallen down and right of the window, with
+/// the window cut out, so nothing shows through one that isn't opaque.
+const HARD_SHADOW_SHADER: &str = r#"
+precision mediump float;
+uniform float alpha;
+uniform vec2 size;
+varying vec2 v_coords;
+uniform float u_lift;
+uniform float u_radius;
+uniform vec4 u_color;
+uniform float u_alpha;
+
+float rounded(vec2 p, vec2 half_size, float r) {
+    vec2 q = abs(p) - half_size + r;
+    return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
+}
+
+void main() {
+    vec2 p = v_coords * size;
+    vec2 half_box = (size - u_lift) * 0.5;
+    float shade = rounded(p - half_box - u_lift, half_box, u_radius);
+    float window = rounded(p - half_box, half_box, u_radius);
+    float a = clamp(0.5 - shade, 0.0, 1.0) * clamp(window + 0.5, 0.0, 1.0);
+    gl_FragColor = u_color * a * alpha * u_alpha;
+}
+"#;
+
 #[derive(Clone, Debug)]
 pub struct Shaders {
     border: GlesPixelProgram,
     shadow: GlesPixelProgram,
+    /// Retro's hard shadow, when it compiled.
+    hard: Option<GlesPixelProgram>,
 }
 
 impl Shaders {
     pub fn compile(renderer: &mut GlesRenderer) -> Option<Shaders> {
         let border = renderer.compile_custom_pixel_shader(BORDER_SHADER, &[UniformName::new("u_color", UniformType::_4f), UniformName::new("u_color2", UniformType::_4f), UniformName::new("u_dir", UniformType::_2f), UniformName::new("u_radius", UniformType::_1f), UniformName::new("u_width", UniformType::_1f), UniformName::new("u_alpha", UniformType::_1f)]);
         let shadow = renderer.compile_custom_pixel_shader(SHADOW_SHADER, &["u_margin", "u_reach", "u_offset", "u_radius", "u_alpha"].map(|n| UniformName::new(n, UniformType::_1f)).into_iter().chain([UniformName::new("u_color", UniformType::_4f)]).collect::<Vec<_>>());
+        let hard = renderer.compile_custom_pixel_shader(HARD_SHADOW_SHADER, &[UniformName::new("u_lift", UniformType::_1f), UniformName::new("u_radius", UniformType::_1f), UniformName::new("u_color", UniformType::_4f), UniformName::new("u_alpha", UniformType::_1f)]);
+        let hard = hard.map_err(|e| tracing::warn!("Retro's shadow shader didn't compile ({e:?}): windows in Retro are drawn without it")).ok();
         match (border, shadow) {
-            (Ok(border), Ok(shadow)) => Some(Shaders { border, shadow }),
+            (Ok(border), Ok(shadow)) => Some(Shaders { border, shadow, hard }),
             (b, s) => {
                 tracing::warn!("the border and shadow shaders didn't compile ({:?} {:?}): windows are drawn without them", b.err(), s.err());
                 None
@@ -180,7 +211,7 @@ fn layer_elements(state: &mut State, renderer: &mut GlesRenderer, output: &Outpu
         // A shadow under it, where its line in the settings asks for one.
         if rule.shadow == Some(true) {
             let deco = l.user_data().get_or_insert(|| std::cell::RefCell::new(Deco::default()));
-            let edges = Edges { border: false, shadow: true, color: [0; 3], color2: [0; 3], radius: look.radius, alpha: rule.opacity.unwrap_or(1.0), zoom: 1.0 };
+            let edges = Edges { border: false, shadow: true, color: [0; 3], color2: [0; 3], radius: look.radius, alpha: rule.opacity.unwrap_or(1.0), zoom: 1.0, ink: None };
             out.extend(edges.shadow(state, &mut deco.borrow_mut(), Rect::new(g.loc.x, g.loc.y, g.size.w, g.size.h)));
         }
         if let Some((behind, wanted, n)) = &mut blur {
@@ -241,38 +272,79 @@ struct ShadowKey {
     alpha: f32,
 }
 
+/// What Retro's hard shadow was last drawn with. `rect` is the window with its border and outline.
+#[derive(Clone, Copy, PartialEq, Debug)]
+struct HardKey {
+    rect: Rect,
+    radius: i32,
+    lift: i32,
+    color: [u8; 3],
+    alpha: f32,
+}
+
 /// A window's border and shadow, kept from frame to frame and touched only when something
 /// about them changes, so a still window costs nothing to draw again.
 #[derive(Default)]
 pub struct Deco {
     border: Option<(PixelShaderElement, BorderKey)>,
     shadow: Option<(PixelShaderElement, ShadowKey)>,
+    /// In Retro: the ink outline round the border, and the hard shadow.
+    outline: Option<(PixelShaderElement, BorderKey)>,
+    hard: Option<(PixelShaderElement, HardKey)>,
 }
 
 fn rgb(c: [u8; 3], a: f32) -> [f32; 4] {
     [c[0] as f32 / 255.0, c[1] as f32 / 255.0, c[2] as f32 / 255.0, a]
 }
 
+/// A ring drawn with the border shader, kept in `slot` and touched only when its key changes.
+fn ring(slot: &mut Option<(PixelShaderElement, BorderKey)>, shaders: &Shaders, key: BorderKey) -> Elem {
+    if let Some((e, k)) = slot
+        && *k == key
+    {
+        return Elem::Shader(e.clone());
+    }
+    let w = key.width;
+    let area = logical(Rect::new(key.rect.x - w, key.rect.y - w, key.rect.w + 2 * w, key.rect.h + 2 * w));
+    let turn = (key.angle as f32).to_radians();
+    let uniforms = vec![Uniform::new("u_color", rgb(key.color, 1.0)), Uniform::new("u_color2", rgb(key.color2, 1.0)), Uniform::new("u_dir", [turn.sin(), -turn.cos()]), Uniform::new("u_radius", key.radius as f32), Uniform::new("u_width", w as f32), Uniform::new("u_alpha", key.alpha)];
+    match slot {
+        Some((e, k)) => {
+            e.resize(area, None);
+            e.update_uniforms(uniforms);
+            *k = key;
+        }
+        None => *slot = Some((PixelShaderElement::new(shaders.border.clone(), area, None, 1.0, uniforms, Kind::Unspecified), key)),
+    }
+    Elem::Shader(slot.as_ref().unwrap().0.clone())
+}
+
 impl Deco {
     fn border(&mut self, shaders: &Shaders, key: BorderKey) -> Elem {
-        if let Some((e, k)) = &self.border
+        ring(&mut self.border, shaders, key)
+    }
+
+    fn outline(&mut self, shaders: &Shaders, key: BorderKey) -> Elem {
+        ring(&mut self.outline, shaders, key)
+    }
+
+    fn hard_shadow(&mut self, program: &GlesPixelProgram, key: HardKey) -> Elem {
+        if let Some((e, k)) = &self.hard
             && *k == key
         {
             return Elem::Shader(e.clone());
         }
-        let w = key.width;
-        let area = logical(Rect::new(key.rect.x - w, key.rect.y - w, key.rect.w + 2 * w, key.rect.h + 2 * w));
-        let turn = (key.angle as f32).to_radians();
-        let uniforms = vec![Uniform::new("u_color", rgb(key.color, 1.0)), Uniform::new("u_color2", rgb(key.color2, 1.0)), Uniform::new("u_dir", [turn.sin(), -turn.cos()]), Uniform::new("u_radius", key.radius as f32), Uniform::new("u_width", w as f32), Uniform::new("u_alpha", key.alpha)];
-        match &mut self.border {
+        let area = logical(Rect::new(key.rect.x, key.rect.y, key.rect.w + key.lift, key.rect.h + key.lift));
+        let uniforms = vec![Uniform::new("u_lift", key.lift as f32), Uniform::new("u_radius", key.radius as f32), Uniform::new("u_color", rgb(key.color, 1.0)), Uniform::new("u_alpha", key.alpha)];
+        match &mut self.hard {
             Some((e, k)) => {
                 e.resize(area, None);
                 e.update_uniforms(uniforms);
                 *k = key;
             }
-            None => self.border = Some((PixelShaderElement::new(shaders.border.clone(), area, None, 1.0, uniforms, Kind::Unspecified), key)),
+            None => self.hard = Some((PixelShaderElement::new(program.clone(), area, None, 1.0, uniforms, Kind::Unspecified), key)),
         }
-        Elem::Shader(self.border.as_ref().unwrap().0.clone())
+        Elem::Shader(self.hard.as_ref().unwrap().0.clone())
     }
 
     fn shadow(&mut self, shaders: &Shaders, key: ShadowKey) -> Elem {
@@ -313,17 +385,36 @@ struct Edges {
     alpha: f32,
     /// Drawn this much smaller, with the window (in the overview).
     zoom: f64,
+    /// In Retro: an ink outline round the border and a hard shadow in place of the soft one.
+    ink: Option<crate::ui::Ink>,
 }
 
 impl Edges {
-    fn border(&self, state: &State, deco: &mut Deco, rect: Rect) -> Option<Elem> {
-        let shaders = state.shaders.as_ref().filter(|_| self.border)?;
+    /// The border, and in Retro the ink outline round it.
+    fn border(&self, state: &State, deco: &mut Deco, rect: Rect) -> Vec<Elem> {
+        let Some(shaders) = state.shaders.as_ref().filter(|_| self.border) else { return Vec::new() };
         let small = |v: i32| if v > 0 { ((v as f64 * self.zoom).round() as i32).max(1) } else { 0 };
-        Some(deco.border(shaders, BorderKey { rect, color: self.color, color2: self.color2, angle: state.config.border_angle, width: small(state.config.layout.border), radius: small(self.radius), alpha: self.alpha }))
+        let (width, radius) = (small(state.config.layout.border), small(self.radius));
+        let mut out = vec![deco.border(shaders, BorderKey { rect, color: self.color, color2: self.color2, angle: state.config.border_angle, width, radius, alpha: self.alpha })];
+        if let Some(ink) = self.ink {
+            let line = small(crate::ui::Ink::LINE);
+            let around = Rect::new(rect.x - width, rect.y - width, rect.w + 2 * width, rect.h + 2 * width);
+            out.push(deco.outline(shaders, BorderKey { rect: around, color: ink.line, color2: ink.line, angle: 0, width: line, radius: radius + line, alpha: self.alpha }));
+        }
+        out
     }
 
     fn shadow(&self, state: &State, deco: &mut Deco, rect: Rect) -> Option<Elem> {
         let c = &state.config;
+        if let Some(ink) = self.ink {
+            let program = state.shaders.as_ref().and_then(|s| s.hard.as_ref()).filter(|_| self.shadow && c.shadows)?;
+            let small = |v: i32| if v > 0 { ((v as f64 * self.zoom).round() as i32).max(1) } else { 0 };
+            let (b, line) = if self.border { (small(c.layout.border), small(crate::ui::Ink::LINE)) } else { (0, 0) };
+            let e = b + line;
+            let rect = Rect::new(rect.x - e, rect.y - e, rect.w + 2 * e, rect.h + 2 * e);
+            let radius = if self.border { small(self.radius) + line } else { 0 };
+            return Some(deco.hard_shadow(program, HardKey { rect, radius, lift: small(crate::ui::Ink::LIFT), color: ink.shade, alpha: self.alpha }));
+        }
         let shaders = state.shaders.as_ref().filter(|_| self.shadow && c.shadows && c.shadow_opacity > 0.0)?;
         let small = |v: i32| if v != 0 { (v as f64 * self.zoom).round() as i32 } else { 0 };
         let b = if self.border { small(c.layout.border).max(1) } else { 0 };
@@ -396,9 +487,10 @@ fn window_elements(state: &mut State, renderer: &mut GlesRenderer, t: &Tile, sca
             shadow: !t.fullscreen && win.rule.shadow != Some(false),
             color: colors.0,
             color2: colors.1,
-            radius: if state.config.layout.border > 0 { look.radius } else { 0 },
+            radius: if state.config.layout.border > 0 { look.window_radius() } else { 0 },
             alpha: shown as f32,
             zoom: t.zoom,
+            ink: look.ink,
         };
         // What its own line says, with the focus or without; else solid with the focus and
         // as the setting says without.
@@ -506,9 +598,10 @@ pub fn start_closing(state: &mut State, id: WinId) {
         shadow: !t.fullscreen && rule.shadow != Some(false),
         color: colors.0,
         color2: colors.1,
-        radius: if state.config.layout.border > 0 { look.radius } else { 0 },
+        radius: if state.config.layout.border > 0 { look.window_radius() } else { 0 },
         alpha: 1.0,
         zoom: t.zoom,
+        ink: look.ink,
     };
     state.closing.push(Closing { output: output.name(), rect: t.rect, texture, id: Id::new(), deco: Deco::default(), edges, t: 0.0 });
 }
