@@ -2444,7 +2444,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7d8fae84b431384b68627d0f9b3b1245fcf9f46f6c0e3dc902e9dce64edd1967"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.48.0",
 ]
 
 [[package]]
@@ -2904,7 +2904,7 @@ dependencies = [
 [[package]]
 name = "rivet-kit"
 version = "0.1.0"
-source = "git+https://github.com/rivetsoft/apps.git?rev=e7e3bc5faf22a15b4720faf151ec619121584398#e7e3bc5faf22a15b4720faf151ec619121584398"
+source = "git+https://github.com/rivetsoft/apps.git?rev=55eb9fc1ab563097d64c66e8162ffa31303ce845#55eb9fc1ab563097d64c66e8162ffa31303ce845"
 dependencies = [
  "eframe",
  "fast_image_resize",
@@ -2919,7 +2919,7 @@ dependencies = [
 [[package]]
 name = "rivet-look"
 version = "0.1.0"
-source = "git+https://github.com/rivetsoft/apps.git?rev=e7e3bc5faf22a15b4720faf151ec619121584398#e7e3bc5faf22a15b4720faf151ec619121584398"
+source = "git+https://github.com/rivetsoft/apps.git?rev=55eb9fc1ab563097d64c66e8162ffa31303ce845#55eb9fc1ab563097d64c66e8162ffa31303ce845"
 dependencies = [
  "accesskit",
  "accesskit_unix",
@@ -2938,7 +2938,7 @@ dependencies = [
 [[package]]
 name = "rivet-mem"
 version = "0.1.0"
-source = "git+https://github.com/rivetsoft/apps.git?rev=e7e3bc5faf22a15b4720faf151ec619121584398#e7e3bc5faf22a15b4720faf151ec619121584398"
+source = "git+https://github.com/rivetsoft/apps.git?rev=55eb9fc1ab563097d64c66e8162ffa31303ce845#55eb9fc1ab563097d64c66e8162ffa31303ce845"
 dependencies = [
  "libc",
 ]
@@ -2946,7 +2946,7 @@ dependencies = [
 [[package]]
 name = "rivet-xdg"
 version = "0.1.0"
-source = "git+https://github.com/rivetsoft/apps.git?rev=e7e3bc5faf22a15b4720faf151ec619121584398#e7e3bc5faf22a15b4720faf151ec619121584398"
+source = "git+https://github.com/rivetsoft/apps.git?rev=55eb9fc1ab563097d64c66e8162ffa31303ce845#55eb9fc1ab563097d64c66e8162ffa31303ce845"
 dependencies = [
  "libc",
  "zbus",
@@ -4194,7 +4194,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.48.0",
 ]
 
 [[package]]
